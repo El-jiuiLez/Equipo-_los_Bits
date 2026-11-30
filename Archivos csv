@@ -1,0 +1,92 @@
+#include <array>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace std;
+
+class Registro {
+private:
+    int id;
+    string nombre;
+    array<int, 3> arregloFijo;
+    vector<int> arregloDinamico;
+
+public:
+    Registro(int id, string nombre, array<int, 3> fijo, vector<int> dinamico)
+        : id(id),
+          nombre(nombre),
+          arregloFijo(fijo),
+          arregloDinamico(dinamico) {}
+
+    int getId() const { return id; }
+    const string& getNombre() const { return nombre; }
+    const array<int, 3>& getArregloFijo() const { return arregloFijo; }
+    const vector<int>& getArregloDinamico() const { return arregloDinamico; }
+};
+int main() {
+    Registro original(101, "Erick", {8, 9, 10}, {4, 7, 9, 10});
+
+    // Escribir el archivo
+    ofstream salida("datos.csv");
+    if (!salida) {
+        cerr << "No se pudo crear el archivo.\n";
+        return 1;
+    }
+
+    salida << original.getId() << "," << original.getNombre();
+
+    for (int valor : original.getArregloFijo())
+        salida << "," << valor;
+
+    salida << "," << original.getArregloDinamico().size();
+
+    for (int valor : original.getArregloDinamico())
+        salida << "," << valor;
+
+    salida << "\n";
+    salida.close();
+
+    // Leer el archivo
+    ifstream entrada("datos.csv");
+    string linea;
+    getline(entrada, linea);
+
+    stringstream flujo(linea);
+    vector<string> campos;
+    string campo;
+
+    while (getline(flujo, campo, ','))
+        campos.push_back(campo);
+
+    if (campos.size() < 6) {
+        cerr << "El archivo CSV no tiene el formato esperado.\n";
+        return 1;
+    }
+
+    int idLeido = stoi(campos[0]);
+    string nombreLeido = campos[1];
+
+    array<int, 3> fijoLeido = {
+        stoi(campos[2]), stoi(campos[3]), stoi(campos[4])
+    };
+
+    int cantidad = stoi(campos[5]);
+
+    if (campos.size() < static_cast<size_t>(6 + cantidad)) {
+        cerr << "Faltan valores del arreglo dinámico.\n";
+        return 1;
+    }
+
+    vector<int> dinamicoLeido;
+    for (int i = 0; i < cantidad; i++)
+        dinamicoLeido.push_back(stoi(campos[6 + i]));
+
+    Registro leido(idLeido, nombreLeido, fijoLeido, dinamicoLeido);
+
+    cout << "Leído: " << leido.getId() << " - " << leido.getNombre() << "\n";
+    return 0;
+}
