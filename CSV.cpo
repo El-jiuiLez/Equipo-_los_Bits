@@ -1,0 +1,230 @@
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace std;
+
+class Registro {
+private:
+    int id;
+    string nombre;
+    array<int, 3> arregloFijo;
+    vector<int> arregloDinamico;
+
+public:
+    Registro(int id, string nombre, array<int, 3> fijo, vector<int> dinamico)
+        : id(id), nombre(nombre),
+          arregloFijo(fijo), arregloDinamico(dinamico) {}
+
+    int getId() const { return id; }
+    const string& getNombre() const { return nombre; }
+    const array<int, 3>& getArregloFijo() const { return arregloFijo; }
+    const vector<int>& getArregloDinamico() const { return arregloDinamico; }
+
+    void setId(int nuevoId) { id = nuevoId; }
+    void setNombre(const string& nuevoNombre) { nombre = nuevoNombre; }
+    void setArregloFijo(const array<int, 3>& nuevoFijo) { arregloFijo = nuevoFijo; }
+    void setArregloDinamico(const vector<int>& nuevoDinamico) { arregloDinamico = nuevoDinamico; }
+};
+
+string pedirArchivo(const string& extensionValida) {
+    string archivo;
+
+    while (true) {
+        cout << "Ingresa el nombre del archivo con extension "
+             << extensionValida << ": ";
+        getline(cin, archivo);
+
+        string nombreMinusculas = archivo;
+        string extensionMinusculas = extensionValida;
+
+        transform(nombreMinusculas.begin(), nombreMinusculas.end(),
+                  nombreMinusculas.begin(),
+                  [](unsigned char c) { return static_cast<char>(tolower(c)); });
+
+        transform(extensionMinusculas.begin(), extensionMinusculas.end(),
+                  extensionMinusculas.begin(),
+                  [](unsigned char c) { return static_cast<char>(tolower(c)); });
+
+        bool extensionCorrecta =
+            nombreMinusculas.size() > extensionMinusculas.size() &&
+            nombreMinusculas.compare(
+                nombreMinusculas.size() - extensionMinusculas.size(),
+                extensionMinusculas.size(),
+                extensionMinusculas
+            ) == 0;
+
+        if (extensionCorrecta) {
+            return archivo;
+        }
+
+        cout << "Extension no valida. Debe terminar en "
+             << extensionValida << ". Intenta de nuevo.\n";
+    }
+}
+
+void mostrarRegistro(const Registro& reg) {
+    cout << "\nDatos actuales:\n";
+    cout << "ID: " << reg.getId() << "\n";
+    cout << "Nombre: " << reg.getNombre() << "\n";
+    cout << "Arreglo fijo: ";
+    for (int valor : reg.getArregloFijo()) cout << valor << " ";
+    cout << "\nArreglo dinamico: ";
+    for (int valor : reg.getArregloDinamico()) cout << valor << " ";
+    cout << "\n";
+}
+
+void editarRegistro(Registro& reg) {
+    string entradaTexto;
+    int nuevoId = reg.getId();
+    string nuevoNombre = reg.getNombre();
+    array<int, 3> nuevoFijo = reg.getArregloFijo();
+    vector<int> nuevoDinamico = reg.getArregloDinamico();
+
+    cout << "\n--- Editar registro (deja vacio y presiona Enter para mantener) ---\n";
+
+    cout << "Nuevo ID (" << nuevoId << "): ";
+    getline(cin, entradaTexto);
+    if (!entradaTexto.empty()) {
+        nuevoId = stoi(entradaTexto);
+    }
+
+    cout << "Nuevo nombre (" << nuevoNombre << "): ";
+    getline(cin, entradaTexto);
+    if (!entradaTexto.empty()) {
+        nuevoNombre = entradaTexto;
+    }
+
+    for (size_t i = 0; i < nuevoFijo.size(); i++) {
+        cout << "Arreglo fijo [" << i << "] (" << nuevoFijo[i] << "): ";
+        getline(cin, entradaTexto);
+        if (!entradaTexto.empty()) {
+            nuevoFijo[i] = stoi(entradaTexto);
+        }
+    }
+
+    cout << "Cantidad de elementos del arreglo dinamico (" << nuevoDinamico.size() << "): ";
+    getline(cin, entradaTexto);
+    if (!entradaTexto.empty()) {
+        int nuevaCantidad = stoi(entradaTexto);
+        if (nuevaCantidad >= 0) {
+            nuevoDinamico.clear();
+            for (int i = 0; i < nuevaCantidad; i++) {
+                cout << "Elemento dinamico [" << i << "]: ";
+                getline(cin, entradaTexto);
+                nuevoDinamico.push_back(stoi(entradaTexto));
+            }
+        }
+    }
+
+    reg.setId(nuevoId);
+    reg.setNombre(nuevoNombre);
+    reg.setArregloFijo(nuevoFijo);
+    reg.setArregloDinamico(nuevoDinamico);
+}
+
+bool guardarRegistroEnCsv(const string& archivo, const Registro& reg) {
+    ofstream salida(archivo);
+    if (!salida) {
+        cerr << "No se pudo abrir el archivo para guardar los cambios.\n";
+        return false;
+    }
+
+    salida << reg.getId() << "," << reg.getNombre();
+
+    for (int valor : reg.getArregloFijo()) {
+        salida << "," << valor;
+    }
+
+    salida << "," << reg.getArregloDinamico().size();
+
+    for (int valor : reg.getArregloDinamico()) {
+        salida << "," << valor;
+    }
+
+    salida << "\n";
+    return static_cast<bool>(salida);
+}
+
+int main() {
+    string archivo = pedirArchivo(".csv");
+
+    ifstream entrada(archivo);
+    if (!entrada) {
+        cerr << "No se pudo abrir el archivo.\n";
+        return 1;
+    }
+
+    string linea;
+    if (!getline(entrada, linea)) {
+        cerr << "El archivo esta vacio.\n";
+        return 1;
+    }
+
+    stringstream flujo(linea);
+    vector<string> campos;
+    string campo;
+
+    while (getline(flujo, campo, ',')) {
+        campos.push_back(campo);
+    }
+
+    if (campos.size() < 6) {
+        cerr << "El archivo CSV no tiene el formato esperado.\n";
+        return 1;
+    }
+
+    try {
+        int idLeido = stoi(campos[0]);
+        string nombreLeido = campos[1];
+
+        array<int, 3> fijoLeido = {
+            stoi(campos[2]),
+            stoi(campos[3]),
+            stoi(campos[4])
+        };
+
+        int cantidad = stoi(campos[5]);
+
+        if (cantidad < 0 ||
+            campos.size() != static_cast<size_t>(6 + cantidad)) {
+            cerr << "La cantidad de valores del arreglo dinamico no coincide.\n";
+            return 1;
+        }
+
+        vector<int> dinamicoLeido;
+        for (int i = 0; i < cantidad; i++) {
+            dinamicoLeido.push_back(stoi(campos[6 + i]));
+        }
+
+        entrada.close();
+
+        Registro leido(idLeido, nombreLeido, fijoLeido, dinamicoLeido);
+        mostrarRegistro(leido);
+
+        cout << "\nDeseas editar este archivo? (s/n): ";
+        string respuesta;
+        getline(cin, respuesta);
+
+        if (!respuesta.empty() && (respuesta[0] == 's' || respuesta[0] == 'S')) {
+            editarRegistro(leido);
+            if (!guardarRegistroEnCsv(archivo, leido)) {
+                return 1;
+            }
+            cout << "\nArchivo CSV actualizado correctamente.\n";
+            mostrarRegistro(leido);
+        } else {
+            cout << "\nNo se realizaron cambios.\n";
+        }
+    } catch (const exception&) {
+        cerr << "El archivo contiene datos invalidos.\n";
+        return 1;
+    }
+
+    return 0;
+}
